@@ -12,7 +12,6 @@ import { existsSync } from "fs"
 
 const STORAGE_ROOT = process.env.HOME + "/.local/share/opencode/storage"
 let FULL_MODE = false
-let SPECIFIC_MESSAGE_ID: string | undefined = undefined
 
 interface SessionInfo {
   id: string
@@ -368,6 +367,40 @@ async function printSession(sessionID: string) {
   }
 }
 
+async function printMessage(sessionID: string, messageID: string) {
+  console.log(`\n${bold("Message: " + messageID)}\n`)
+
+  const messages = await getMessageFiles(sessionID)
+  const msg = messages.find(m => m.id === messageID)
+
+  if (!msg) {
+    console.log(`Message ${messageID} not found in session ${sessionID}`)
+    return
+  }
+
+  const parts = await getParts(msg.id)
+
+  const icon = msg.role === "user" ? "👤" : "🤖"
+  const roleColor = msg.role === "user" ? cyan : yellow
+
+  console.log(`${"─".repeat(80)}`)
+  console.log(`${icon} ${roleColor(bold(msg.role.toUpperCase()))} - ${msg.id}`)
+
+  // Show full metadata
+  if (msg.agent) console.log(`   Agent: ${msg.agent}`)
+  if (msg.model) console.log(`   Model: ${msg.model.providerID}/${msg.model.modelID}`)
+  console.log(`   Time: ${formatDate(msg.time.created)}${msg.time.completed ? ` → ${formatDate(msg.time.completed)}` : ""}`)
+  console.log()
+
+  // Show all parts in full detail
+  console.log(`${bold("ALL PARTS (FULL MODE)")}:\n`)
+  for (const part of parts) {
+    printFullPart(part)
+  }
+
+  console.log()
+}
+
 // Terminal colors
 function cyan(str: string): string {
   return `\x1b[36m${str}\x1b[0m`
@@ -405,9 +438,10 @@ async function showHelp() {
 ${bold("OCS - OpenCode Sessions CLI")}
 
 ${bold("USAGE:")}
-  bun ocs.ts list                    # List all sessions
-  bun ocs.ts <session_id>            # Print session (compact mode)
-  bun ocs.ts <session_id> --full     # Print session (full mode)
+  bun ocs.ts list                           # List all sessions
+  bun ocs.ts <session_id>                   # Print session (compact mode)
+  bun ocs.ts <session_id> --full            # Print session (full mode)
+  bun ocs.ts <session_id> --msg <msg_id>    # Print specific message (full details)
 
 ${bold("SESSION LIST:")}
 
@@ -434,6 +468,8 @@ ${bold("SESSION LIST:")}
 
 ${bold("PRINT SESSION (COMPACT MODE - DEFAULT):")}
 
+  bun ocs.ts <session_id>
+
   Shows: user prompt → AI response → compact tool calls
 
   ${gray("Compact mode shows:")}
@@ -449,12 +485,23 @@ ${bold("PRINT SESSION (COMPACT MODE - DEFAULT):")}
 
 ${bold("PRINT SESSION (FULL MODE):")}
 
+  bun ocs.ts <session_id> --full
+
   Shows: everything (reasoning, full tool metadata, etc.)
 
   ${yellow("⚠️  WARNING: This can print A LOT of content!")}
   ${gray("For large sessions, pipe to less or head: ")}
     bun ocs.ts ses_... --full | less
     bun ocs.ts ses_... --full | head -100
+
+${bold("PRINT SPECIFIC MESSAGE (FULL DETAILS):")}
+
+  bun ocs.ts <session_id> --msg <msg_id>
+
+  Shows: everything about one specific message (all parts, reasoning, full tool output)
+
+  ${gray("Examples:")}
+    bun ocs.ts ses_abc123 --msg msg_xyz789
 
 ${bold("EXAMPLES:")}
   # Find a dashboard session (copy the session ID)
@@ -465,6 +512,9 @@ ${bold("EXAMPLES:")}
 
   # Print in full mode with pagination
   bun ocs.ts <copied_session_id> --full | less
+
+  # View full details of a specific message
+  bun ocs.ts <session_id> --msg <message_id>
 `)
   process.exit(0)
 }
@@ -480,11 +530,22 @@ async function main() {
     args.splice(args.indexOf("--full"), 1)
   }
 
+  // Check for --msg flag
+  const msgIndex = args.indexOf("--msg")
+  const specificMessageID = msgIndex !== -1 ? args[msgIndex + 1] : undefined
+
   if (args[0] === "list") {
     await listSessions()
   } else if (args[0].startsWith("ses_")) {
     const sessionID = args[0]
-    await printSession(sessionID)
+
+    if (specificMessageID) {
+      // Print specific message
+      await printMessage(sessionID, specificMessageID)
+    } else {
+      // Print session
+      await printSession(sessionID)
+    }
   } else {
     console.log("Invalid command. Run: ocs --help\n")
     process.exit(1)
