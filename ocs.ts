@@ -438,9 +438,12 @@ async function showHelp() {
 ${bold("OCS - OpenCode Sessions CLI")}
 
 ${bold("USAGE:")}
+  bun ocs.ts ls                           # List all sessions (short)
   bun ocs.ts list                           # List all sessions
   bun ocs.ts <session_id>                   # Print session (compact mode)
+  bun ocs.ts <session_id> -f                # Print session (full mode, short)
   bun ocs.ts <session_id> --full            # Print session (full mode)
+  bun ocs.ts <session_id> -m <msg_id>       # Print specific message (full details, short)
   bun ocs.ts <session_id> --msg <msg_id>    # Print specific message (full details)
 
 ${bold("SESSION LIST:")}
@@ -524,17 +527,22 @@ async function main() {
     await showHelp()
   }
 
-  // Check for --full flag
-  if (args.includes("--full")) {
+  // Check for --full or -f flag
+  if (args.includes("--full") || args.includes("-f")) {
     FULL_MODE = true
-    args.splice(args.indexOf("--full"), 1)
+    const index = args.indexOf("--full")
+    if (index !== -1) args.splice(index, 1)
+    else args.splice(args.indexOf("-f"), 1)
   }
 
-  // Check for --msg flag
-  const msgIndex = args.indexOf("--msg")
+  // Check for --msg or -m flag
+  let msgIndex = args.indexOf("--msg")
+  if (msgIndex === -1) {
+    msgIndex = args.indexOf("-m")
+  }
   const specificMessageID = msgIndex !== -1 ? args[msgIndex + 1] : undefined
 
-  if (args[0] === "list") {
+  if (args[0] === "list" || args[0] === "ls") {
     await listSessions()
   } else if (args[0].startsWith("ses_")) {
     const sessionID = args[0]
