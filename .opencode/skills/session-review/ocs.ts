@@ -1,7 +1,7 @@
 /**
  * OCS - OpenCode Sessions CLI
  *
- * Run with: bun ocs.ts [COMMAND] [ARGS]
+ * Run with: node ocs.ts [COMMAND] [ARGS]
  *
  * Read session data directly from ~/.local/share/opencode/storage/
  */

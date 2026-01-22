@@ -1,121 +1,80 @@
-# OPC - OpenCode Session CLI
+# OCS - OpenCode Session Review Skill
 
-A simple CLI tool to inspect OpenCode sessions from your local storage.
+An OpenCode skill with a built-in CLI script for investigating OpenCode sessions.
+
+## Purpose
+
+Use this skill to:
+
+- **Validate large session loops** - Review what happened in long-running sessions (e.g., Ralph iteration loops)
+- **Investigate issues** - Check what went wrong in failed sessions
+- **Understand agent behavior** - See reasoning, tool calls, and file changes
+- **Audit work** - Review session history without running the OpenCode server
 
 ## Installation
 
-### Install from source
+### Global Install (recommended)
+
+Installs the skill globally so all projects can use it:
 
 ```bash
-# Clone and build
-git clone <repo-url>
-cd oc-session
-bun install
-bun run build
-
-# Make globally available
-ln -sf $(pwd)/dist/opc.js ~/.local/bin/opc
-
-# Verify
-opc --help
+curl -sSL https://raw.githubusercontent.com/aptdnfapt/ocs/main/install.sh | bash -s -- --global
 ```
 
-### Install from NPM (after publishing)
+### Local Install (project-specific)
+
+Installs the skill in your current directory:
 
 ```bash
-npm install -g @opencodec/opc
-# or
-bun install -g @opencodec/opc
+curl -sSL https://raw.githubusercontent.com/aptdnfapt/ocs/main/install.sh | bash
 ```
 
 ## Usage
 
-List all sessions:
+```bash
+# List sessions (always filter!)
+node ocs.ts list | grep "/path/to/project"
+
+# View session in compact mode
+node ocs.ts <session_id>
+
+# View full session (includes reasoning)
+node ocs.ts <session_id> --full
+
+# Drill into specific message
+node ocs.ts <session_id> --msg <message_id>
+```
+
+## Load in OpenCode
+
+The skill is in `.opencode/skills/session-review/`. OpenCode agents can load it:
 
 ```bash
-opc -s list
+skill({ name: "session-review" })
 ```
 
-**Output format:** `SESSION_ID [/path/to/dir or global] DATE TITLE`
-
-Example output:
-```
-431 sessions:
-
-ses_41f5fab26ffeD6K5Xu9JH6uHHI [global] 1/21/2026, 1:36 PM Investigate session storage
-ses_420261333ffe5bNNu4X1a4w4If [/home/idc/proj/bit] 1/21/2026, 1:07 PM Reading http server
-ses_4232be437ffe360UEC3eOYC1Nw [/home/idc/proj/opencode-dashboard] 1/20/2026, 7:20 PM UI Grid overhaul
-```
-
-**⚠️ IMPORTANT: Always use with grep/head!** The list can be very long:
+Then use the script directly:
 
 ```bash
-# Global sessions only
-opc -s list | grep "[global]"
-
-# Sessions from a specific directory
-opc -s list | grep "/home/idc/proj/bit"
-
-# Search by title
-opc -s list | grep -i "dashboard"
-
-# Show first 10 sessions only
-opc -s list | head -10
+bun ocs.ts list | grep "ralph"
+bun ocs.ts <session_id>
 ```
 
-### Print full session content
+## Use Cases
+
+- **Ralph validation** - Check Ralph session loops for errors
+- **Debug failed sessions** - See reasoning and tool outputs
+- **Review agent work** - Understand what the agent did and why
+- **Audit changes** - Track file edits and bash commands
+
+## Requirements
+
+- Node.js 18+ or Bun
+
+## No Build Required
+
+Just Node.js (or Bun) and the script:
 
 ```bash
-opc -s <session_id> --print
+node ocs.ts --help
 ```
-
-Example:
-```bash
-opc -s ses_41f5f803bffeYc6BKH9MBNzMzS --print
-```
-
-Shows everything in the session:
-- All messages (user and assistant)
-- All message parts (text, reasoning, tools, etc.)
-- Full content for text/reasoning
-- **Tool call info WITHOUT full output** (too large)
-
-**⚠️ WARNING: This can print A LOT of content!** Use with caution:
-
-```bash
-# Use less to paginate large sessions
-opc -s ses_abc123... --print | less
-
-# Show first 100 lines
-opc -s ses_abc123... --print | head -100
-
-# Show only tool calls
-opc -s ses_abc123... --print | grep "─ tool call ─"
-
-# Show only reasoning
-opc -s ses_abc123... --print | grep "─ reasoning ─"
-
-# Show only errors
-opc -s ses_abc123... --print | grep -i error
-```
-
-### Get help
-
-```bash
-opc --help
-# or
-opc -h
-```
-
-## Storage Location
-
-Sessions are read directly from: `~/.local/share/opencode/storage/`
-
-No server needed - just file access.
-
-## Implementation
-
-`opc.ts` is a Bun script that reads JSON files:
-- `/session/{projectID|global}/ses_*.json` - Session metadata
-- `/message/ses_*/msg_*.json` - Message metadata
-- `/part/msg_*/prt_*.json` - Message content
